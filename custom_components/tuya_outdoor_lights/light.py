@@ -1,6 +1,7 @@
 """Light entities (whole string + per-bulb) for Tuya Permanent Outdoor Lights."""
 from __future__ import annotations
 
+import colorsys
 from typing import Any
 
 from homeassistant.components.light import (
@@ -123,6 +124,32 @@ class TuyaOutdoorMasterLight(LightEntity):
         if self._ctrl.dps.get(DP_WORK_MODE) == "scene":
             return self._ctrl.active_effect
         return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        colors: list[str | None] = []
+        is_on = self.is_on
+        for i in range(1, self._ctrl.bulb_count + 1):
+            if not is_on or i in self._ctrl.blocked_bulbs:
+                colors.append(None)
+                continue
+            b = self._ctrl.bulbs.get(i)
+            if not b or not b.get("on") or int(b.get("v", 0)) <= 0:
+                colors.append(None)
+            else:
+                r, g, bl = colorsys.hsv_to_rgb(
+                    (int(b.get("h", 0)) % 360) / 360.0,
+                    max(0.0, min(1.0, int(b.get("s", 1000)) / 1000.0)),
+                    max(0.0, min(1.0, int(b.get("v", 1000)) / 1000.0)),
+                )
+                colors.append(f"#{round(r*255):02x}{round(g*255):02x}{round(bl*255):02x}")
+        return {
+            "bulb_count": self._ctrl.bulb_count,
+            "blocked_bulbs": sorted(self._ctrl.blocked_bulbs),
+            "blocked_bulbs_spec": self._ctrl.blocked_bulbs_spec,
+            "work_mode": self._ctrl.dps.get(DP_WORK_MODE),
+            "bulb_colors": colors,
+        }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         if ATTR_EFFECT in kwargs:

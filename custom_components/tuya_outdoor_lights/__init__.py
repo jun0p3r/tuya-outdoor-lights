@@ -26,7 +26,7 @@ from .const import (
 from .protocol import TuyaOutdoorController
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.LIGHT, Platform.NUMBER]
+PLATFORMS = [Platform.LIGHT, Platform.NUMBER, Platform.TEXT]
 
 
 def _color_to_tuya_hsv(item: dict[str, Any] | list[int]) -> tuple[int, int, int]:

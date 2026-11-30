@@ -148,6 +148,8 @@ class TuyaOutdoorController:
         self.max_pixels: int = 120
         self.available: bool = False
         self.active_effect: str | None = None
+        self.blocked_bulbs_spec: str = ""
+        self.blocked_bulbs: set[int] = set()
 
         # Track per-bulb state (1-based index -> {"on": bool, "h": int, "s": int, "v": int})
         self.bulbs: dict[int, dict[str, Any]] = {
@@ -265,14 +267,39 @@ class TuyaOutdoorController:
             self.bulbs[i] = {"on": True, "h": 0, "s": 0, "v": int(bright_1000)}
         self._notify()
 
+    def set_blocked_bulbs_local(self, spec: str) -> None:
+        """Update blocked bulb mask in memory (used on HA state restore)."""
+        self.blocked_bulbs_spec = (spec or "").strip()
+        self.blocked_bulbs = set(parse_bulb_spec(self.blocked_bulbs_spec, self.bulb_count))
+        for idx in self.blocked_bulbs:
+            self.bulbs[idx] = {"on": False, "h": 0, "s": 0, "v": 0}
+
+    async def async_set_blocked_bulbs(self, spec: str) -> None:
+        """Update blocked bulb mask and immediately erase blocked bulbs if lit in colour mode."""
+        self.set_blocked_bulbs_local(spec)
+        if self.blocked_bulbs and self.dps.get(DP_SWITCH) and self.dps.get(DP_WORK_MODE) == "colour":
+            for b64 in pack_smear_indices(
+                self.bulb_count, sorted(self.blocked_bulbs), 0, 0, 0, clear=True
+            ):
+                await self.async_send_dps({DP_PAINT_COLOUR: b64}, 0.2)
+        self._notify()
+
     async def async_fill_colour(self, h: int, s: int, v: int, gradient: bool = False) -> None:
         self.active_effect = None
         b64 = pack_smear_fill(self.bulb_count, h, s, v, gradient=gradient)
         hex_24 = f"{int(h):04x}{int(s):04x}{int(v):04x}"
         await self.async_send_dps({DP_SWITCH: True, DP_WORK_MODE: "colour", DP_COLOUR: hex_24}, 0.15)
-        await self.async_send_dps({DP_PAINT_COLOUR: b64}, 0.15)
+        await self.async_send_dps({DP_PAINT_COLOUR: b64}, 0.18)
         for i in range(1, self.bulb_count + 1):
-            self.bulbs[i] = {"on": True, "h": int(h), "s": int(s), "v": int(v)}
+            if i in self.blocked_bulbs:
+                self.bulbs[i] = {"on": False, "h": 0, "s": 0, "v": 0}
+            else:
+                self.bulbs[i] = {"on": True, "h": int(h), "s": int(s), "v": int(v)}
+        if self.blocked_bulbs:
+            for eb64 in pack_smear_indices(
+                self.bulb_count, sorted(self.blocked_bulbs), 0, 0, 0, clear=True
+            ):
+                await self.async_send_dps({DP_PAINT_COLOUR: eb64}, 0.18)
         self._notify()
 
     async def async_set_scene_b64(self, b64: str, effect_name: str | None = None) -> None:
@@ -310,8 +337,9 @@ class TuyaOutdoorController:
             paint_groups: dict[tuple[int, int, int], list[int]] = defaultdict(list)
             off_indices: list[int] = []
             for idx, (on, h, s, v) in batch.items():
-                if not on or v <= 0:
+                if idx in self.blocked_bulbs or not on or v <= 0:
                     off_indices.append(idx)
+                    self.bulbs[idx] = {"on": False, "h": 0, "s": 0, "v": 0}
                 else:
                     paint_groups[(h, s, v)].append(idx)
 
@@ -370,6 +398,14 @@ class TuyaOutdoorController:
                         await self.async_send_dps({DP_PAINT_COLOUR: b64}, 0.22)
                     for idx in indices:
                         self.bulbs[idx] = {"on": not clear, "h": h, "s": s, "v": v}
+
+            if self.blocked_bulbs:
+                for eb64 in pack_smear_indices(
+                    self.bulb_count, sorted(self.blocked_bulbs), 0, 0, 0, clear=True
+                ):
+                    await self.async_send_dps({DP_PAINT_COLOUR: eb64}, 0.2)
+                for idx in self.blocked_bulbs:
+                    self.bulbs[idx] = {"on": False, "h": 0, "s": 0, "v": 0}
 
             self._notify()
 
