@@ -1,0 +1,50 @@
+set_pattern:
+  name: Set Per-Bulb Pattern
+  description: Paint arbitrary per-bulb colours, repeating holiday patterns, or turn off specific bulbs using minimal DP 61 packets.
+  fields:
+    device_id:
+      name: Tuya Device ID
+      description: Optional if only one string light is configured.
+      selector:
+        text:
+    fill:
+      name: Base Fill Colour
+      description: Optional [R, G, B] colour to fill the entire string first.
+      example: "[0, 0, 255]"
+      selector:
+        object:
+    repeating:
+      name: Repeating Colour Palette
+      description: List of [R, G, B] colours tiled across all bulbs (use [0, 0, 0] for off).
+      example: "[[255, 0, 0], [255, 255, 255], [0, 255, 0]]"
+      selector:
+        object:
+    segments:
+      name: Explicit Bulb Segments
+      description: List of {bulbs: '1,3,5-10', rgb: [255, 0, 0], brightness: 100, off: false}.
+      example: "[{'bulbs': '1-5', 'rgb': [255, 0, 0]}, {'bulbs': '6-10', 'off': true}]"
+      selector:
+        object:
+
+send_raw_dp:
+  name: Send Raw Datapoint
+  description: Send any raw DP value directly over Tuya Protocol 3.5 (e.g., DP 51 Base64 dreamlight_scene_mode or DP 61 paint_colour_data).
+  fields:
+    device_id:
+      name: Tuya Device ID
+      selector:
+        text:
+    dp:
+      name: Datapoint ID
+      required: true
+      example: 51
+      selector:
+        number:
+          min: 1
+          max: 255
+    value:
+      name: Value
+      required: true
+      example: "AQEAAmRkAAAAZAAAZAA8ZAB4ZAC0ZADwZAEsZAAAAA=="
+      selector:
+        text:

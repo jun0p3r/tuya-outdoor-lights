@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Tuya Permanent Outdoor Lights",
+        "description": "Connect directly over LAN using Tuya Protocol 3.5.",
+        "data": {
+          "host": "Device LAN IP",
+          "device_id": "Tuya Device ID",
+          "local_key": "Local Key (16 chars)",
+          "protocol_version": "Protocol Version",
+          "bulb_count": "Bulb / Segment Count",
+          "create_bulb_entities": "Create individual light entity per bulb"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read datapoints from the device. Verify IP, Local Key, and Protocol Version (3.5)."
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  }
+}
