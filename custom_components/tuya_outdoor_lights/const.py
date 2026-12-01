@@ -32,6 +32,8 @@ DP_SAVED_SLOT = "104"
 SAVED_SLOTS: dict[str, int] = {
     "Saved Set 1": 221,
     "Saved Set 2": 222,
+    "Saved Set 3": 223,
+    "Saved Set 4": 224,
 }
 
 # Verified DP 51 (dreamlight_scene_mode) payloads captured live from Smart Life
