@@ -10,7 +10,8 @@
           "local_key": "Local Key (16 chars)",
           "protocol_version": "Protocol Version",
           "bulb_count": "Bulb / Segment Count",
-          "create_bulb_entities": "Create individual light entity per bulb"
+          "create_bulb_entities": "Create individual light entity per bulb",
+          "reverse_order": "Reverse bulb order (swap start/end)"
         }
       }
     },
@@ -19,6 +20,16 @@
     },
     "abort": {
       "already_configured": "This device is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tuya Outdoor Lights Options",
+        "data": {
+          "reverse_order": "Reverse bulb order (swap start/end)"
+        }
+      }
     }
   }
 }

@@ -19,6 +19,7 @@ from .const import (
     CONF_HOST,
     CONF_LOCAL_KEY,
     CONF_PROTOCOL_VERSION,
+    CONF_REVERSE_ORDER,
     DEFAULT_BULB_COUNT,
     DEFAULT_PROTOCOL_VERSION,
     DOMAIN,
@@ -63,9 +64,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         local_key=entry.data[CONF_LOCAL_KEY],
         protocol_version=entry.data.get(CONF_PROTOCOL_VERSION, DEFAULT_PROTOCOL_VERSION),
         bulb_count=entry.data.get(CONF_BULB_COUNT, DEFAULT_BULB_COUNT),
+        reverse_order=bool(entry.options.get(CONF_REVERSE_ORDER, False)),
     )
     await ctrl.async_refresh()
     hass.data[DOMAIN][entry.entry_id] = ctrl
+
+    async def _on_options_updated(hass: HomeAssistant, updated_entry: ConfigEntry) -> None:
+        ctrl.reverse_order = bool(updated_entry.options.get(CONF_REVERSE_ORDER, False))
+
+    entry.async_on_unload(entry.add_update_listener(_on_options_updated))
 
     async def _poll(_now) -> None:
         await ctrl.async_refresh()
@@ -122,6 +129,10 @@ def _register_services(hass: HomeAssistant) -> None:
         value = call.data["value"]
         await ctrl.async_send_dps({dp: value}, 0.15)
 
+    async def handle_recall_saved_slot(call: ServiceCall) -> None:
+        ctrl = _get_controller(hass, call.data.get("device_id"))
+        await ctrl.async_recall_saved_slot(int(call.data["slot"]))
+
     hass.services.async_register(
         DOMAIN,
         "set_pattern",
@@ -144,6 +155,17 @@ def _register_services(hass: HomeAssistant) -> None:
                 vol.Optional("device_id"): str,
                 vol.Required("dp"): vol.Coerce(int),
                 vol.Required("value"): vol.Any(str, int, bool),
+            }
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "recall_saved_slot",
+        handle_recall_saved_slot,
+        schema=vol.Schema(
+            {
+                vol.Optional("device_id"): str,
+                vol.Required("slot"): vol.Coerce(int),
             }
         ),
     )

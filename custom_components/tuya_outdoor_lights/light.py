@@ -26,6 +26,7 @@ from .const import (
     DP_SWITCH,
     DP_TEMP,
     DP_WORK_MODE,
+    SAVED_SLOTS,
     SCENE_PRESETS,
 )
 from .protocol import TuyaOutdoorController
@@ -117,10 +118,12 @@ class TuyaOutdoorMasterLight(LightEntity):
 
     @property
     def effect_list(self) -> list[str]:
-        return list(SCENE_PRESETS.keys())
+        return [*SAVED_SLOTS.keys(), *SCENE_PRESETS.keys()]
 
     @property
     def effect(self) -> str | None:
+        if self._ctrl.active_effect in SAVED_SLOTS:
+            return self._ctrl.active_effect
         if self._ctrl.dps.get(DP_WORK_MODE) == "scene":
             return self._ctrl.active_effect
         return None
@@ -154,6 +157,9 @@ class TuyaOutdoorMasterLight(LightEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         if ATTR_EFFECT in kwargs:
             eff = kwargs[ATTR_EFFECT]
+            if eff in SAVED_SLOTS:
+                await self._ctrl.async_recall_saved_slot(SAVED_SLOTS[eff], eff)
+                return
             if eff in SCENE_PRESETS:
                 await self._ctrl.async_set_scene_b64(SCENE_PRESETS[eff], eff)
                 return

@@ -1,4 +1,4 @@
-"""Config flow for Tuya Permanent Outdoor Lights (Per-Bulb)."""
+"""Config flow and options flow for Tuya Permanent Outdoor Lights (Per-Bulb)."""
 from __future__ import annotations
 
 import logging
@@ -8,6 +8,7 @@ import tinytuya
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 
 from .const import (
@@ -17,11 +18,13 @@ from .const import (
     CONF_HOST,
     CONF_LOCAL_KEY,
     CONF_PROTOCOL_VERSION,
+    CONF_REVERSE_ORDER,
     DEFAULT_BULB_COUNT,
     DEFAULT_PROTOCOL_VERSION,
     DOMAIN,
     DP_PIXEL_COUNT,
 )
+from .protocol import _is_powercut_empty_status
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,15 +39,24 @@ def _probe_device(
         res = dev.status()
     finally:
         dev.close()
-    if not isinstance(res, dict) or "dps" not in res or not res["dps"]:
-        raise ConnectionError(f"Device did not return datapoints: {res}")
-    return res["dps"]
+    if isinstance(res, dict) and "dps" in res and res["dps"]:
+        return res["dps"]
+    if _is_powercut_empty_status(res):
+        return {}
+    raise ConnectionError(f"Device did not return datapoints: {res}")
 
 
 class TuyaOutdoorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Tuya Permanent Outdoor Lights."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> config_entries.OptionsFlow:
+        return TuyaOutdoorOptionsFlow(config_entry)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -79,6 +91,7 @@ class TuyaOutdoorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=f"Outdoor Lights ({data[CONF_HOST]})",
                     data=data,
+                    options={CONF_REVERSE_ORDER: bool(user_input.get(CONF_REVERSE_ORDER, False))},
                 )
 
         schema = vol.Schema(
@@ -93,6 +106,28 @@ class TuyaOutdoorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Coerce(int), vol.Range(min=1, max=120)
                 ),
                 vol.Required(CONF_CREATE_BULB_ENTITIES, default=True): bool,
+                vol.Optional(CONF_REVERSE_ORDER, default=False): bool,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+
+class TuyaOutdoorOptionsFlow(config_entries.OptionsFlow):
+    """Options flow for Tuya Permanent Outdoor Lights."""
+
+    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        self._entry = config_entry
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        current_rev = bool(self._entry.options.get(CONF_REVERSE_ORDER, False))
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_REVERSE_ORDER, default=current_rev): bool,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

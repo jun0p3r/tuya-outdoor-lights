@@ -21,14 +21,31 @@ set_pattern:
         object:
     segments:
       name: Explicit Bulb Segments
-      description: List of {bulbs: '1,3,5-10', rgb: [255, 0, 0], brightness: 100, off: false}.
+      description: "List of {bulbs: '1,3,5-10', rgb: [255, 0, 0], brightness: 100, off: false}."
       example: "[{'bulbs': '1-5', 'rgb': [255, 0, 0]}, {'bulbs': '6-10', 'off': true}]"
       selector:
         object:
 
+recall_saved_slot:
+  name: Recall Saved Controller Slot (DP 104)
+  description: Instantly recall a saved custom paint set stored in the controller's onboard flash via DP 104 (e.g. 221 or 222).
+  fields:
+    device_id:
+      name: Tuya Device ID
+      selector:
+        text:
+    slot:
+      name: Saved Slot ID
+      required: true
+      example: 221
+      selector:
+        number:
+          min: 1
+          max: 255
+
 send_raw_dp:
   name: Send Raw Datapoint
-  description: Send any raw DP value directly over Tuya Protocol 3.5 (e.g., DP 51 Base64 dreamlight_scene_mode or DP 61 paint_colour_data).
+  description: Send any raw DP value directly over Tuya Protocol 3.5 (e.g. DP 51 Base64 dreamlight_scene_mode, DP 61 paint_colour_data, or DP 104 saved slot).
   fields:
     device_id:
       name: Tuya Device ID
@@ -37,7 +54,7 @@ send_raw_dp:
     dp:
       name: Datapoint ID
       required: true
-      example: 51
+      example: 104
       selector:
         number:
           min: 1
@@ -45,6 +62,6 @@ send_raw_dp:
     value:
       name: Value
       required: true
-      example: "AQEAAmRkAAAAZAAAZAA8ZAB4ZAC0ZADwZAEsZAAAAA=="
+      example: 221
       selector:
         text:
